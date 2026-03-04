@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎵 Music Player</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            padding: 20px;
+            transition: background-color 0.05s;
+        }
+        
+        /* Player container (awalnya) */
+        .player-container {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 40px;
+            padding: 40px;
+            text-align: center;
+            border: 2px solid rgba(255,255,255,0.2);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            max-width: 400px;
+            width: 100%;
+            z-index: 100;
+            position: relative;
+        }
+        
+        .album-art {
+            width: 200px;
+            height: 200px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            border-radius: 20px;
+            margin: 0 auto 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 80px;
+        }
+        
+        .song-title {
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .artist {
+            color: #aaa;
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+        
+        .play-button {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(145deg, #4ecdc4, #45b7aa);
+            border: none;
+            border-radius: 60px;
+            color: white;
+            font-size: 60px;
+            cursor: pointer;
+            margin: 20px auto;
+            box-shadow: 0 10px 0 #2c7a70, 0 0 30px #4ecdc4;
+            transition: 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .play-button:active {
+            transform: translateY(8px);
+            box-shadow: 0 2px 0 #2c7a70, 0 0 40px #4ecdc4;
+        }
+        
+        .duration {
+            color: #aaa;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+        
+        /* Flash overlay */
+        .flash-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            display: none;
+            mix-blend-mode: screen;
+        }
+        
+        .flash-overlay.active {
+            display: block;
+            animation: flash 0.05s infinite;
+        }
+        
+        @keyframes flash {
+            0% { background-color: rgba(255, 0, 0, 0.9); }
+            25% { background-color: rgba(0, 255, 0, 0.9); }
+            50% { background-color: rgba(0, 0, 255, 0.9); }
+            75% { background-color: rgba(255, 255, 0, 0.9); }
+            100% { background-color: rgba(255, 0, 255, 0.9); }
+        }
+        
+        /* Glitch overlay */
+        .glitch {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(255,0,0,0.2),
+                rgba(255,0,0,0.2) 10px,
+                rgba(0,255,0,0.2) 10px,
+                rgba(0,255,0,0.2) 20px
+            );
+            pointer-events: none;
+            z-index: 1;
+            display: none;
+        }
+        
+        .glitch.active {
+            display: block;
+            animation: glitchMove 0.1s infinite;
+        }
+        
+        @keyframes glitchMove {
+            0% { transform: translate(0); filter: hue-rotate(0deg); }
+            25% { transform: translate(5px, -3px); filter: hue-rotate(90deg); }
+            50% { transform: translate(-5px, 3px); filter: hue-rotate(180deg); }
+            75% { transform: translate(3px, 5px); filter: hue-rotate(270deg); }
+            100% { transform: translate(0); filter: hue-rotate(360deg); }
+        }
+        
+        /* Emoji container */
+        #emojiContainer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+        
+        #emojiContainer.active {
+            display: block;
+        }
+        
+        .floating-emoji {
+            position: absolute;
+            font-size: 50px;
+            animation: float 3s linear forwards;
+            filter: drop-shadow(0 0 20px red);
+            z-index: 1000;
+        }
+        
+        @keyframes float {
+            0% {
+                transform: translate(0, 100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--x), -100px) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        
+        /* Floating windows */
+        .floating-window {
+            position: fixed;
+            background: #000000ee;
+            border: 4px solid #ff0000;
+            border-radius: 25px;
+            padding: 20px;
+            color: #ff0000;
+            font-size: 20px;
+            font-weight: bold;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 80px #ff0000;
+            z-index: 500;
+            min-width: 250px;
+            pointer-events: none;
+            display: none;
+        }
+        
+        .floating-window.active {
+            display: block;
+        }
+        
+        /* Warning ribbon */
+        .ribbon {
+            position: fixed;
+            top: 20px;
+            left: -50px;
+            background: #ff0000;
+            color: white;
+            padding: 15px 100px;
+            transform: rotate(-45deg);
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 2000;
+            box-shadow: 0 0 50px #ff0000;
+            white-space: nowrap;
+            display: none;
+        }
+        
+        .ribbon.active {
+            display: block;
+        }
+        
+        /* Hidden audio */
+        #audioPlayer {
+            display: none;
+        }
+    </style>
+</head>
+<body style="background: linear-gradient(145deg, #1a1a2e, #16213e);">
+    <!-- Hidden audio -->
+    <audio id="audioPlayer" loop>
+        <source src="idiot.mp3" type="audio/mpeg">
+    </audio>
+    
+    <!-- Flash overlay -->
+    <div class="flash-overlay" id="flashOverlay"></div>
+    
+    <!-- Player container (awalnya) -->
+    <div class="player-container" id="playerContainer">
+        <div class="album-art">🎵</div>
+        <div class="song-title">Summer Vibes</div>
+        <div class="artist">The Chill Beats</div>
+        <div class="play-button" id="playButton">▶</div>
+        <div class="duration">3:45</div>
+        <div style="color: #aaa; margin-top: 20px; font-size: 14px;">Click play to start music</div>
+    </div>
+    
+    <!-- Efek setelah play -->
+    <div class="glitch" id="glitch"></div>
+    <div class="ribbon" id="ribbon">⚠️ MALWARE DETECTED ⚠️</div>
+    <div id="emojiContainer"></div>
+    
+    <script>
+        (function() {
+            // Elements
+            const playButton = document.getElementById('playButton');
+            const playerContainer = document.getElementById('playerContainer');
+            const glitch = document.getElementById('glitch');
+            const ribbon = document.getElementById('ribbon');
+            const emojiContainer = document.getElementById('emojiContainer');
+            const audioPlayer = document.getElementById('audioPlayer');
+            const flashOverlay = document.getElementById('flashOverlay');
+            const body = document.body;
+            
+            // State
+            let chaosStarted = false;
+            
+            // Emoji list
+            const emojis = ['💀', '👾', '🤖', '👹', '👺', '💩', '👻', '🎃', '🤡', '☠️', '🔥', '💥', '⚡', '💣', '🧨', '🪦', '⚰️', '🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '⚫', '⚪'];
+            
+            // ==================== CREATE EMOJI ====================
+            function createEmoji() {
+                const emoji = document.createElement('div');
+                emoji.className = 'floating-emoji';
+                emoji.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                
+                const startX = Math.random() * window.innerWidth;
+                const endX = (Math.random() - 0.5) * 400;
+                
+                emoji.style.left = startX + 'px';
+                emoji.style.setProperty('--x', endX + 'px');
+                emoji.style.fontSize = (Math.random() * 60 + 40) + 'px';
+                emoji.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                
+                emojiContainer.appendChild(emoji);
+                
+                setTimeout(() => {
+                    emoji.remove();
+                }, 5000);
+            }
+            
+            // ==================== CREATE FLOATING WINDOW ====================
+            function createFloatingWindow() {
+                const window = document.createElement('div');
+                window.className = 'floating-window';
+                
+                const messages = [
+                    { title: '⚠️ VIRUS ALERT', content: 'MALWARE TERDETEKSI!' },
+                    { title: '🔥 CRITICAL', content: 'SYSTEM32 TERHAPUS' },
+                    { title: '💀 DANGER', content: 'DATA DIENKRIPSI' },
+                    { title: '👾 WARNING', content: 'AKSES DITOLAK' },
+                    { title: '🤖 ERROR', content: 'BOOT SECTOR RUSAK' },
+                    { title: '⚡ URGENT', content: 'FIREWALL NONAKTIF' },
+                    { title: '🛑 STOP', content: 'HENTIKAN SEGERA!' }
+                ];
+                
+                const msg = messages[Math.floor(Math.random() * messages.length)];
+                
+                window.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px; border-bottom:2px solid red; padding-bottom:5px;">
+                        <span>${msg.title}</span>
+                        <span>✖</span>
+                    </div>
+                    <div style="font-size:24px; text-align:center;">
+                        ${msg.content}
+                    </div>
+                `;
+                
+                window.style.left = Math.random() * (window.innerWidth - 300) + 'px';
+                window.style.top = Math.random() * (window.innerHeight - 200) + 'px';
+                
+                let x = parseFloat(window.style.left);
+                let y = parseFloat(window.style.top);
+                let xSpeed = (Math.random() - 0.5) * 6;
+                let ySpeed = (Math.random() - 0.5) * 6;
+                
+                document.body.appendChild(window);
+                window.classList.add('active');
+                
+                const moveWindow = setInterval(() => {
+                    if(!document.body.contains(window)) {
+                        clearInterval(moveWindow);
+                        return;
+                    }
+                    
+                    x += xSpeed;
+                    y += ySpeed;
+                    
+                    if(x < 0 || x > window.innerWidth - 300) {
+                        xSpeed *= -1;
+                        x = Math.max(0, Math.min(window.innerWidth - 300, x));
+                    }
+                    if(y < 0 || y > window.innerHeight - 200) {
+                        ySpeed *= -1;
+                        y = Math.max(0, Math.min(window.innerHeight - 200, y));
+                    }
+                    
+                    window.style.left = x + 'px';
+                    window.style.top = y + 'px';
+                }, 20);
+            }
+            
+            // ==================== FLASH EFFECT ====================
+            function startFlash() {
+                flashOverlay.classList.add('active');
+                
+                // Juga flash background body
+                setInterval(() => {
+                    body.style.backgroundColor = `rgb(${Math.random()*255}, ${Math.random()*255}, ${Math.random()*255})`;
+                }, 50);
+            }
+            
+            // ==================== PLAY BUTTON CLICK ====================
+            playButton.addEventListener('click', function() {
+                if(chaosStarted) return;
+                chaosStarted = true;
+                
+                // Ubah tombol
+                playButton.style.background = 'linear-gradient(145deg, #ff6b6b, #ff4444)';
+                playButton.innerHTML = '⚠️';
+                
+                // Sembunyikan player
+                setTimeout(() => {
+                    playerContainer.style.opacity = '0.3';
+                }, 100);
+                
+                // Aktifkan semua efek chaos
+                glitch.classList.add('active');
+                ribbon.classList.add('active');
+                emojiContainer.classList.add('active');
+                startFlash(); // FLASH AKTIF!
+                
+                // ==================== PLAY AUDIO ====================
+                audioPlayer.volume = 0.8;
+                
+                function playAudio() {
+                    audioPlayer.play()
+                        .then(() => console.log('🔊 Audio diputar'))
+                        .catch(e => console.log('❌ Gagal:', e));
+                }
+                
+                playAudio();
+                
+                const audioInterval = setInterval(() => {
+                    if(audioPlayer.paused) {
+                        playAudio();
+                    } else {
+                        clearInterval(audioInterval);
+                    }
+                }, 500);
+                
+                // ==================== CHAOS EFFECTS ====================
+                
+                // 1. Emoji explosion
+                for(let i = 0; i < 100; i++) {
+                    setTimeout(createEmoji, i * 20);
+                }
+                setInterval(createEmoji, 50);
+                
+                // 2. Floating windows
+                for(let i = 0; i < 8; i++) {
+                    setTimeout(createFloatingWindow, i * 200);
+                }
+                
+                // 3. Screen shake
+                setInterval(() => {
+                    document.body.style.transform = `translate(${Math.random()*10-5}px, ${Math.random()*10-5}px)`;
+                }, 50);
+                
+                // 4. Random scroll
+                setInterval(() => {
+                    window.scrollTo(
+                        Math.random() * 100 - 50,
+                        Math.random() * 100 - 50
+                    );
+                }, 100);
+                
+                // 5. Console spam
+                setInterval(() => {
+                    console.log('%c⚠️ MALWARE AKTIF! ⚠️', 'color: red; font-size: 20px;');
+                    console.log('%c💀 SYSTEM TERKOMPROMIS 💀', 'color: red; font-size: 20px;');
+                }, 500);
+                
+                // 6. Try fullscreen
+                if(document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen();
+                }
+                
+                // 7. Prevent exit
+                window.onbeforeunload = function() {
+                    return "⚠️ JANGAN TUTUP!";
+                };
+                
+                // 8. Ubah title
+                let titleIndex = 0;
+                const titles = [
+                    "⚠️ MALWARE DETECTED ⚠️",
+                    "💀 SYSTEM CRASH 💀",
+                    "🔥 KRITIS! 🔥",
+                    "👾 ANDA KENA!! 👾",
+                    "⚡ FLASH BANG! ⚡"
+                ];
+                setInterval(() => {
+                    document.title = titles[titleIndex % titles.length];
+                    titleIndex++;
+                }, 500);
+                
+                // 9. Fake popup alerts
+                setInterval(() => {
+                    const fakeAlert = document.createElement('div');
+                    fakeAlert.style.position = 'fixed';
+                    fakeAlert.style.top = '50%';
+                    fakeAlert.style.left = '50%';
+                    fakeAlert.style.transform = 'translate(-50%, -50%)';
+                    fakeAlert.style.background = '#000';
+                    fakeAlert.style.border = '5px solid red';
+                    fakeAlert.style.padding = '40px';
+                    fakeAlert.style.color = 'red';
+                    fakeAlert.style.fontSize = '30px';
+                    fakeAlert.style.zIndex = '10000';
+                    fakeAlert.style.boxShadow = '0 0 200px red';
+                    fakeAlert.style.animation = 'flash 0.1s infinite';
+                    fakeAlert.innerHTML = '⚠️ FLASH ATTACK ⚠️';
+                    document.body.appendChild(fakeAlert);
+                    setTimeout(() => fakeAlert.remove(), 500);
+                }, 1500);
+            });
+            
+            // Prevent right click
+            document.addEventListener('contextmenu', e => e.preventDefault());
+            
+        })();
+    </script>
+</body>
+</html>
